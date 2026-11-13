@@ -1,6 +1,10 @@
 export type AiegressProjectSection = 'workspace' | 'overview' | 'tasks'
 
+export type AiegressSpaceSection = 'drive' | 'channels' | 'calendar' | 'members'
+
 export type AiegressProjectState = {
+  /** Set while the space's shared area is shown instead of a project. */
+  space: AiegressSpaceSection | null
   repo: { id: string; path: string; name: string } | null
   section: AiegressProjectSection
   /** Viewport rectangle the host may cover with the project's collaboration page. */
@@ -38,4 +42,24 @@ export function watchBodyOverlays(onChange: (open: boolean) => void): () => void
   const observer = new MutationObserver(sync)
   observer.observe(body, { childList: true })
   return () => observer.disconnect()
+}
+
+let spaceOpen = false
+const spaceListeners = new Set<() => void>()
+
+export function subscribeAiegressSpace(listener: () => void): () => void {
+  spaceListeners.add(listener)
+  return () => spaceListeners.delete(listener)
+}
+
+export function aiegressSpaceOpen(): boolean {
+  return spaceOpen
+}
+
+export function setAiegressSpaceOpen(open: boolean): void {
+  if (spaceOpen === open) {
+    return
+  }
+  spaceOpen = open
+  spaceListeners.forEach((listener) => listener())
 }

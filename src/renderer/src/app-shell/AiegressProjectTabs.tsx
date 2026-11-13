@@ -1,13 +1,17 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { selectRepoByIdForActiveWorkspace } from '@/store/repos/active-workspace-repository'
 import {
   aiegressHostAvailable,
+  aiegressSpaceOpen,
   publishAiegressProjectState,
+  setAiegressSpaceOpen,
+  subscribeAiegressSpace,
   watchBodyOverlays,
-  type AiegressProjectSection
+  type AiegressProjectSection,
+  type AiegressSpaceSection
 } from './aiegress-host-bridge'
 
 const TAB_STRIP_HEIGHT = 36
@@ -15,26 +19,41 @@ const TAB_STRIP_HEIGHT = 36
 function HostedProjectTabs({ active }: { active: boolean }): React.JSX.Element | null {
   const t = useTranslate()
   const repo = useAppStore((s) => selectRepoByIdForActiveWorkspace(s, s.activeRepoId))
+  const activeView = useAppStore((s) => s.activeView)
+  const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
+  const spaceOpen = useSyncExternalStore(subscribeAiegressSpace, aiegressSpaceOpen)
   const [section, setSection] = useState<AiegressProjectSection>('workspace')
+  const [spaceSection, setSpaceSection] = useState<AiegressSpaceSection>('drive')
   const [overlayOpen, setOverlayOpen] = useState(false)
   const hostArea = useRef<HTMLDivElement>(null)
-  const shown = active && repo !== null
-  const hosted = shown && section !== 'workspace'
+  const projectShown = !spaceOpen && active && repo !== null
+  const hosted = spaceOpen || (projectShown && section !== 'workspace')
   const repoId = repo?.id
   const repoPath = repo?.path
   const repoName = repo?.displayName
 
   useEffect(() => watchBodyOverlays(setOverlayOpen), [])
 
+  // Choosing a workspace or another Orca page leaves the space.
+  const navigation = `${activeView}\0${activeWorktreeId ?? ''}`
+  const lastNavigation = useRef(navigation)
+  useEffect(() => {
+    if (lastNavigation.current !== navigation) {
+      lastNavigation.current = navigation
+      setAiegressSpaceOpen(false)
+    }
+  }, [navigation])
+
   useLayoutEffect(() => {
     const publish = (): void => {
       const box = hosted && !overlayOpen ? hostArea.current?.getBoundingClientRect() : undefined
       publishAiegressProjectState({
+        space: spaceOpen ? spaceSection : null,
         repo:
-          shown && repoId && repoPath !== undefined
+          projectShown && repoId && repoPath !== undefined
             ? { id: repoId, path: repoPath, name: repoName ?? '' }
             : null,
-        section: shown ? section : 'workspace',
+        section: projectShown ? section : 'workspace',
         rect:
           box && box.width > 0 && box.height > 0
             ? { x: box.left, y: box.top, width: box.width, height: box.height }
@@ -53,9 +72,43 @@ function HostedProjectTabs({ active }: { active: boolean }): React.JSX.Element |
       observer.disconnect()
       window.removeEventListener('resize', publish)
     }
-  }, [shown, hosted, overlayOpen, section, repoId, repoPath, repoName])
+  }, [
+    spaceOpen,
+    spaceSection,
+    projectShown,
+    hosted,
+    overlayOpen,
+    section,
+    repoId,
+    repoPath,
+    repoName
+  ])
 
-  if (!shown) {
+  if (spaceOpen) {
+    return (
+      <div className="absolute inset-0 z-20 flex flex-col bg-background">
+        <div
+          className="flex shrink-0 items-center border-b border-border px-2"
+          style={{ height: TAB_STRIP_HEIGHT }}
+        >
+          <Tabs
+            value={spaceSection}
+            onValueChange={(next) => setSpaceSection(next as AiegressSpaceSection)}
+          >
+            <TabsList size="sm">
+              <TabsTrigger value="drive">{t('auto.App.a1e9c0d2f6', 'Drive')}</TabsTrigger>
+              <TabsTrigger value="channels">{t('auto.App.a1e9c0d2f7', 'Channels')}</TabsTrigger>
+              <TabsTrigger value="calendar">{t('auto.App.a1e9c0d2f8', 'Calendar')}</TabsTrigger>
+              <TabsTrigger value="members">{t('auto.App.a1e9c0d2f9', 'Members')}</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
+        {/* The shell draws the space's shared pages over this area. */}
+        <div ref={hostArea} className="min-h-0 flex-1" />
+      </div>
+    )
+  }
+  if (!projectShown) {
     return null
   }
   return (
