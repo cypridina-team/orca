@@ -6,9 +6,11 @@ import { selectRepoByIdForActiveWorkspace } from '@/store/repos/active-workspace
 import {
   aiegressHostAvailable,
   aiegressSpaceOpen,
+  aiegressSpaceTeam,
   publishAiegressProjectState,
   setAiegressSpaceOpen,
   subscribeAiegressSpace,
+  subscribeAiegressSpaceTeam,
   watchBodyOverlays,
   type AiegressProjectSection,
   type AiegressSpaceSection
@@ -23,7 +25,13 @@ function HostedProjectTabs({ active }: { active: boolean }): React.JSX.Element |
   const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
   const spaceOpen = useSyncExternalStore(subscribeAiegressSpace, aiegressSpaceOpen)
   const [section, setSection] = useState<AiegressProjectSection>('workspace')
-  const [spaceSection, setSpaceSection] = useState<AiegressSpaceSection>('drive')
+  const [chosenSpaceSection, setSpaceSection] = useState<AiegressSpaceSection>('drive')
+  // A personal space has no channels or members.
+  const personal = useSyncExternalStore(subscribeAiegressSpaceTeam, aiegressSpaceTeam) === null
+  const spaceSection =
+    personal && (chosenSpaceSection === 'channels' || chosenSpaceSection === 'members')
+      ? 'drive'
+      : chosenSpaceSection
   const [overlayOpen, setOverlayOpen] = useState(false)
   const hostArea = useRef<HTMLDivElement>(null)
   const projectShown = !spaceOpen && active && repo !== null
@@ -97,9 +105,13 @@ function HostedProjectTabs({ active }: { active: boolean }): React.JSX.Element |
           >
             <TabsList size="sm">
               <TabsTrigger value="drive">{t('auto.App.a1e9c0d2f6', 'Drive')}</TabsTrigger>
-              <TabsTrigger value="channels">{t('auto.App.a1e9c0d2f7', 'Channels')}</TabsTrigger>
+              {personal ? null : (
+                <TabsTrigger value="channels">{t('auto.App.a1e9c0d2f7', 'Channels')}</TabsTrigger>
+              )}
               <TabsTrigger value="calendar">{t('auto.App.a1e9c0d2f8', 'Calendar')}</TabsTrigger>
-              <TabsTrigger value="members">{t('auto.App.a1e9c0d2f9', 'Members')}</TabsTrigger>
+              {personal ? null : (
+                <TabsTrigger value="members">{t('auto.App.a1e9c0d2f9', 'Members')}</TabsTrigger>
+              )}
             </TabsList>
           </Tabs>
         </div>

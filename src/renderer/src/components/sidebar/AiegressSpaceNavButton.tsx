@@ -5,13 +5,16 @@ import { useTranslate } from '@/i18n/use-translate'
 import {
   aiegressHostAvailable,
   aiegressSpaceOpen,
+  aiegressSpaceTeam,
   setAiegressSpaceOpen,
-  subscribeAiegressSpace
+  subscribeAiegressSpace,
+  subscribeAiegressSpaceTeam
 } from '@/app-shell/aiegress-host-bridge'
 
 function SpaceNavButton(): React.JSX.Element {
   const t = useTranslate()
   const open = useSyncExternalStore(subscribeAiegressSpace, aiegressSpaceOpen)
+  const team = useSyncExternalStore(subscribeAiegressSpaceTeam, aiegressSpaceTeam)
   return (
     <button
       type="button"
@@ -29,7 +32,12 @@ function SpaceNavButton(): React.JSX.Element {
         className={cn('size-4 shrink-0', !open && 'text-worktree-sidebar-foreground/30')}
         strokeWidth={open ? 2.25 : 1.75}
       />
-      <span className="flex-1">{t('auto.App.a1e9c0d2f5', 'Space')}</span>
+      <span className="min-w-0 flex-1 truncate">
+        {team ??
+          (team === null
+            ? t('auto.App.a1e9c0d2fa', 'Personal space')
+            : t('auto.App.a1e9c0d2f5', 'Space'))}
+      </span>
     </button>
   )
 }

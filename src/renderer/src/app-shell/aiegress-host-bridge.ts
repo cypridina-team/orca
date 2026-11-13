@@ -63,3 +63,15 @@ export function setAiegressSpaceOpen(open: boolean): void {
   spaceOpen = open
   spaceListeners.forEach((listener) => listener())
 }
+
+type SpaceWindow = Window & { __AIEGRESS_SPACE__?: { team: string | null } }
+
+/** The host names the space once the account's team is known; undefined until then. */
+export function aiegressSpaceTeam(): string | null | undefined {
+  return (window as SpaceWindow).__AIEGRESS_SPACE__?.team
+}
+
+export function subscribeAiegressSpaceTeam(listener: () => void): () => void {
+  window.addEventListener('aiegress:space', listener)
+  return () => window.removeEventListener('aiegress:space', listener)
+}
