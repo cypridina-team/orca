@@ -15,6 +15,7 @@ function SpaceNavButton(): React.JSX.Element {
   return (
     <button
       type="button"
+      data-aiegress-space
       aria-pressed={open}
       onClick={() => setAiegressSpaceOpen(!open)}
       className={cn(

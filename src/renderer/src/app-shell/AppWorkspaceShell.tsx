@@ -1,4 +1,4 @@
-import { memo, Suspense, useCallback, useRef } from 'react'
+import { memo, Suspense, useCallback, useRef, useSyncExternalStore } from 'react'
 import { lazyWithRetry as lazy } from '@/lib/lazy-with-retry'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
@@ -11,6 +11,11 @@ import { FloatingTerminalToggleButton } from '../components/floating-terminal/Fl
 import { TerminalWorkbenchContainer } from '../components/TerminalWorkbenchContainer'
 import type { VirtualizedScrollAnchor } from '../hooks/useVirtualizedScrollAnchor'
 import { AiegressProjectTabs } from './AiegressProjectTabs'
+import {
+  aiegressSpaceOpen,
+  setAiegressSpaceOpen,
+  subscribeAiegressSpace
+} from './aiegress-host-bridge'
 import { TitlebarLeftControls } from './TitlebarLeftControls'
 import { RightSidebarToggle, TitlebarMainStrip } from './TitlebarMainStrip'
 import type { AppChromeLayout } from './use-app-chrome-layout'
@@ -67,10 +72,20 @@ function WorktreeSidebar({
             )
       }
     >
-      <Sidebar
-        worktreeScrollOffsetRef={scrollRefs.scrollOffsetRef}
-        worktreeScrollAnchorRef={scrollRefs.scrollAnchorRef}
-      />
+      {/* Any other sidebar choice, including the current workspace, leaves the AI Egress space. */}
+      <div
+        className="contents"
+        onClickCapture={(event) => {
+          if (!(event.target as Element).closest('[data-aiegress-space]')) {
+            setAiegressSpaceOpen(false)
+          }
+        }}
+      >
+        <Sidebar
+          worktreeScrollOffsetRef={scrollRefs.scrollOffsetRef}
+          worktreeScrollAnchorRef={scrollRefs.scrollAnchorRef}
+        />
+      </div>
     </RecoverableRenderErrorBoundary>
   )
 }
@@ -127,6 +142,7 @@ export function AppWorkspaceShell(props: {
   const { setOpenWithFocus } = floatingWorkspace
   // `orca plugin shot` captures the right sidebar, which the parked launcher floats over.
   const capturingPluginShot = usePluginViewCaptureStore((s) => s.capturing)
+  const spaceOpen = useSyncExternalStore(subscribeAiegressSpace, aiegressSpaceOpen)
   const toggleFloatingWorkspace = useCallback(
     () => setOpenWithFocus((open) => !open),
     [setOpenWithFocus]
@@ -255,7 +271,7 @@ export function AppWorkspaceShell(props: {
           </div>
         </div>
         {/* Retain the shell for stable layout while heavy panels disconnect; tasks can unmount it. */}
-        {layout.showRightSidebarControls ? (
+        {layout.showRightSidebarControls && !spaceOpen ? (
           <RecoverableRenderErrorBoundary
             boundaryId="right-sidebar"
             surface="right-sidebar"
