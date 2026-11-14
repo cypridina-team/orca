@@ -45,7 +45,7 @@ function HostedProjectTabs({ active }: { active: boolean }): React.JSX.Element |
   )
   const [overlayOpen, setOverlayOpen] = useState(false)
   const hostArea = useRef<HTMLDivElement>(null)
-  const projectShown = !spaceOpen && active && repo !== null
+  const projectShown = !spaceOpen && active && repo !== null && repo.path !== agentPath
   const hosted =
     (spaceOpen && spaceSection !== 'agent') || (projectShown && section !== 'workspace')
   const repoId = repo?.id
