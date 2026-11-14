@@ -41,7 +41,7 @@ function HostedProjectTabs({ active }: { active: boolean }): React.JSX.Element |
   const agent = useAiegressSpaceAgent(
     spaceOpen && spaceSection === 'agent',
     agentPath,
-    t('auto.App.a1e9c0d2fb', 'Space agent')
+    t('auto.App.spaceAgentWorkspace', 'Space agent')
   )
   const [overlayOpen, setOverlayOpen] = useState(false)
   const hostArea = useRef<HTMLDivElement>(null)
@@ -130,7 +130,7 @@ function HostedProjectTabs({ active }: { active: boolean }): React.JSX.Element |
             onValueChange={(next) => setSpaceSection(next as AiegressSpaceSection)}
           >
             <TabsList size="sm">
-              <TabsTrigger value="agent">{t('auto.App.a1e9c0d2fa', 'Agent')}</TabsTrigger>
+              <TabsTrigger value="agent">{t('auto.App.spaceAgentTab', 'Agent')}</TabsTrigger>
               <TabsTrigger value="drive">{t('auto.App.a1e9c0d2f6', 'Drive')}</TabsTrigger>
               {personal ? null : (
                 <TabsTrigger value="channels">{t('auto.App.a1e9c0d2f7', 'Channels')}</TabsTrigger>
@@ -148,7 +148,7 @@ function HostedProjectTabs({ active }: { active: boolean }): React.JSX.Element |
               <p>
                 {agentError ||
                   agent.error ||
-                  t('auto.App.a1e9c0d2fc', 'Preparing the space agent…')}
+                  t('auto.App.spaceAgentPreparing', 'Preparing the space agent…')}
               </p>
               {agent.error ? (
                 <Button variant="outline" size="sm" onClick={agent.retry}>

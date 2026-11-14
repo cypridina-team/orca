@@ -1344,9 +1344,9 @@
   },
   "auto": {
     "App": {
-      "a1e9c0d2fa": "Agent",
-      "a1e9c0d2fb": "Space agent",
-      "a1e9c0d2fc": "Preparing the space agent…",
+      "spaceAgentTab": "Agent",
+      "spaceAgentWorkspace": "Space agent",
+      "spaceAgentPreparing": "Preparing the space agent…",
       "221a95ba38": "Retry onboarding or close it and continue in the app.",
       "f02d37278a": "Onboarding hit an error.",
       "acd66311dc": "Use the Help menu after retrying if you still need diagnostics.",
