@@ -1,6 +1,6 @@
 export type AiegressProjectSection = 'workspace' | 'overview' | 'tasks'
 
-export type AiegressSpaceSection = 'drive' | 'channels' | 'calendar' | 'members'
+export type AiegressSpaceSection = 'drive' | 'channels' | 'calendar' | 'members' | 'agent'
 
 export type AiegressProjectState = {
   /** Set while the space's shared area is shown instead of a project. */
@@ -64,7 +64,17 @@ export function setAiegressSpaceOpen(open: boolean): void {
   spaceListeners.forEach((listener) => listener())
 }
 
-type SpaceWindow = Window & { __AIEGRESS_SPACE__?: { team: string | null } }
+type SpaceWindow = Window & {
+  __AIEGRESS_SPACE__?: { team?: string | null; agentPath?: string; agentError?: string }
+}
+
+export function aiegressSpaceAgentPath(): string | undefined {
+  return (window as SpaceWindow).__AIEGRESS_SPACE__?.agentPath
+}
+
+export function aiegressSpaceAgentError(): string | undefined {
+  return (window as SpaceWindow).__AIEGRESS_SPACE__?.agentError
+}
 
 /** The host names the space once the account's team is known; undefined until then. */
 export function aiegressSpaceTeam(): string | null | undefined {

@@ -2,11 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Button } from '@/components/ui/button'
 import { selectRepoByIdForActiveWorkspace } from '@/store/repos/active-workspace-repository'
 import {
   aiegressHostAvailable,
   aiegressSpaceOpen,
   aiegressSpaceTeam,
+  aiegressSpaceAgentPath,
+  aiegressSpaceAgentError,
   publishAiegressProjectState,
   setAiegressSpaceOpen,
   subscribeAiegressSpace,
@@ -15,6 +18,7 @@ import {
   type AiegressProjectSection,
   type AiegressSpaceSection
 } from './aiegress-host-bridge'
+import { useAiegressSpaceAgent } from './use-aiegress-space-agent'
 
 const TAB_STRIP_HEIGHT = 36
 
@@ -32,10 +36,18 @@ function HostedProjectTabs({ active }: { active: boolean }): React.JSX.Element |
     personal && (chosenSpaceSection === 'channels' || chosenSpaceSection === 'members')
       ? 'drive'
       : chosenSpaceSection
+  const agentPath = useSyncExternalStore(subscribeAiegressSpaceTeam, aiegressSpaceAgentPath)
+  const agentError = useSyncExternalStore(subscribeAiegressSpaceTeam, aiegressSpaceAgentError)
+  const agent = useAiegressSpaceAgent(
+    spaceOpen && spaceSection === 'agent',
+    agentPath,
+    t('auto.App.a1e9c0d2fb', 'Space agent')
+  )
   const [overlayOpen, setOverlayOpen] = useState(false)
   const hostArea = useRef<HTMLDivElement>(null)
   const projectShown = !spaceOpen && active && repo !== null
-  const hosted = spaceOpen || (projectShown && section !== 'workspace')
+  const hosted =
+    (spaceOpen && spaceSection !== 'agent') || (projectShown && section !== 'workspace')
   const repoId = repo?.id
   const repoPath = repo?.path
   const repoName = repo?.displayName
@@ -48,9 +60,17 @@ function HostedProjectTabs({ active }: { active: boolean }): React.JSX.Element |
   useEffect(() => {
     if (lastNavigation.current !== navigation) {
       lastNavigation.current = navigation
-      setAiegressSpaceOpen(false)
+      if (
+        !(
+          spaceSection === 'agent' &&
+          activeView === 'terminal' &&
+          activeWorktreeId === agent.workspaceId.current
+        )
+      ) {
+        setAiegressSpaceOpen(false)
+      }
     }
-  }, [navigation])
+  }, [navigation, spaceSection, activeView, activeWorktreeId, agent.workspaceId])
 
   useLayoutEffect(() => {
     const publish = (): void => {
@@ -94,7 +114,13 @@ function HostedProjectTabs({ active }: { active: boolean }): React.JSX.Element |
 
   if (spaceOpen) {
     return (
-      <div className="absolute inset-0 z-20 flex flex-col bg-background">
+      <div
+        className={
+          spaceSection === 'agent' && agent.ready
+            ? 'shrink-0 bg-background'
+            : 'absolute inset-0 z-20 flex flex-col bg-background'
+        }
+      >
         <div
           className="flex shrink-0 items-center border-b border-border px-2"
           style={{ height: TAB_STRIP_HEIGHT }}
@@ -104,6 +130,7 @@ function HostedProjectTabs({ active }: { active: boolean }): React.JSX.Element |
             onValueChange={(next) => setSpaceSection(next as AiegressSpaceSection)}
           >
             <TabsList size="sm">
+              <TabsTrigger value="agent">{t('auto.App.a1e9c0d2fa', 'Agent')}</TabsTrigger>
               <TabsTrigger value="drive">{t('auto.App.a1e9c0d2f6', 'Drive')}</TabsTrigger>
               {personal ? null : (
                 <TabsTrigger value="channels">{t('auto.App.a1e9c0d2f7', 'Channels')}</TabsTrigger>
@@ -115,8 +142,24 @@ function HostedProjectTabs({ active }: { active: boolean }): React.JSX.Element |
             </TabsList>
           </Tabs>
         </div>
-        {/* The shell draws the space's shared pages over this area. */}
-        <div ref={hostArea} className="min-h-0 flex-1" />
+        {spaceSection === 'agent' ? (
+          agent.ready ? null : (
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-6 text-sm text-muted-foreground">
+              <p>
+                {agentError ||
+                  agent.error ||
+                  t('auto.App.a1e9c0d2fc', 'Preparing the space agent…')}
+              </p>
+              {agent.error ? (
+                <Button variant="outline" size="sm" onClick={agent.retry}>
+                  {t('common.retry', 'Retry')}
+                </Button>
+              ) : null}
+            </div>
+          )
+        ) : (
+          <div ref={hostArea} className="min-h-0 flex-1" />
+        )}
       </div>
     )
   }
