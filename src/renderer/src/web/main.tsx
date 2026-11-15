@@ -2,7 +2,7 @@ import '../assets/main.css'
 
 import { Suspense, useMemo, useState } from 'react'
 import { lazyWithRetry as lazy } from '@/lib/lazy-with-retry'
-import ReactDOM from 'react-dom/client'
+import { getOrCreateRendererRoot } from '../lib/react-renderer-root'
 import { useTranslation } from 'react-i18next'
 import WebConnect from './WebConnect'
 import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/RecoverableRenderErrorBoundary'
@@ -112,7 +112,10 @@ function WebRootBoundary(): React.JSX.Element {
 void initWebDeviceKeySupport()
   .catch((error: unknown) => console.warn('[web] Device key probe failed', error))
   .finally(() => {
-    ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
+    getOrCreateRendererRoot(
+      document.getElementById('root') as HTMLElement,
+      import.meta.hot?.data
+    ).render(
       <I18nProvider>
         <WebRootBoundary />
       </I18nProvider>
