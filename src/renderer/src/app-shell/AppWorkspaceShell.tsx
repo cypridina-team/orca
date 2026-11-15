@@ -1,4 +1,4 @@
-import { memo, Suspense, useCallback, useRef, useSyncExternalStore } from 'react'
+import { memo, Suspense, useCallback, useRef } from 'react'
 import { lazyWithRetry as lazy } from '@/lib/lazy-with-retry'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
@@ -10,13 +10,8 @@ import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/R
 import { FloatingTerminalToggleButton } from '../components/floating-terminal/FloatingTerminalToggleButton'
 import { TerminalWorkbenchContainer } from '../components/TerminalWorkbenchContainer'
 import type { VirtualizedScrollAnchor } from '../hooks/useVirtualizedScrollAnchor'
-import { AiegressProjectTabs } from './AiegressProjectTabs'
-import {
-  aiegressSpaceOpen,
-  setAiegressSpaceOpen,
-  subscribeAiegressSpace
-} from './aiegress-host-bridge'
 import { TitlebarLeftControls } from './TitlebarLeftControls'
+import { useAiegressOpenRepository } from './use-aiegress-open-repository'
 import { RightSidebarToggle, TitlebarMainStrip } from './TitlebarMainStrip'
 import type { AppChromeLayout } from './use-app-chrome-layout'
 import type { FloatingWorkspacePanelState } from './use-floating-workspace-panel'
@@ -72,20 +67,10 @@ function WorktreeSidebar({
             )
       }
     >
-      {/* Any other sidebar choice, including the current workspace, leaves the AI Egress space. */}
-      <div
-        className="contents"
-        onClickCapture={(event) => {
-          if (!(event.target as Element).closest('[data-aiegress-space]')) {
-            setAiegressSpaceOpen(false)
-          }
-        }}
-      >
-        <Sidebar
-          worktreeScrollOffsetRef={scrollRefs.scrollOffsetRef}
-          worktreeScrollAnchorRef={scrollRefs.scrollAnchorRef}
-        />
-      </div>
+      <Sidebar
+        worktreeScrollOffsetRef={scrollRefs.scrollOffsetRef}
+        worktreeScrollAnchorRef={scrollRefs.scrollAnchorRef}
+      />
     </RecoverableRenderErrorBoundary>
   )
 }
@@ -142,7 +127,7 @@ export function AppWorkspaceShell(props: {
   const { setOpenWithFocus } = floatingWorkspace
   // `orca plugin shot` captures the right sidebar, which the parked launcher floats over.
   const capturingPluginShot = usePluginViewCaptureStore((s) => s.capturing)
-  const spaceOpen = useSyncExternalStore(subscribeAiegressSpace, aiegressSpaceOpen)
+  useAiegressOpenRepository()
   const toggleFloatingWorkspace = useCallback(
     () => setOpenWithFocus((open) => !open),
     [setOpenWithFocus]
@@ -226,7 +211,6 @@ export function AppWorkspaceShell(props: {
                   </div>
                 )}
                 <div className="flex flex-1 min-w-0 min-h-0 flex-col">
-                  <AiegressProjectTabs active={layout.workspaceChromeActive} />
                   {layout.shouldMountTerminalWorkbench ? (
                     <TerminalWorkbenchContainer isVisible={layout.terminalWorkbenchVisible}>
                       <Suspense fallback={null}>
@@ -271,7 +255,7 @@ export function AppWorkspaceShell(props: {
           </div>
         </div>
         {/* Retain the shell for stable layout while heavy panels disconnect; tasks can unmount it. */}
-        {layout.showRightSidebarControls && !spaceOpen ? (
+        {layout.showRightSidebarControls ? (
           <RecoverableRenderErrorBoundary
             boundaryId="right-sidebar"
             surface="right-sidebar"

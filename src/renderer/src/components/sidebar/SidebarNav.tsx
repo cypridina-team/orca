@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { SetupGuideSidebarEntry } from './SetupGuideSidebarEntry'
 import { SidebarTaskNavButton } from './SidebarTaskNavButton'
-import { AiegressSpaceNavButton } from './AiegressSpaceNavButton'
+import { AiegressCollaborationLink } from './AiegressCollaborationLink'
 import { HideSidebarMenu } from './sidebar-nav-controls'
 import { useTranslate } from '@/i18n/use-translate'
 import { lazyWithRetry } from '@/lib/lazy-with-retry'
@@ -89,7 +89,6 @@ const SidebarNav = React.memo(function SidebarNav() {
       className="flex flex-col gap-0.5 px-2 pt-2 pb-1"
       data-contextual-tour-target="sidebar-navigation"
     >
-      <AiegressSpaceNavButton />
       <button
         type="button"
         onClick={() => openModal('worktree-palette')}
@@ -121,6 +120,7 @@ const SidebarNav = React.memo(function SidebarNav() {
       </button>
       <SetupGuideSidebarEntry />
       <SidebarTaskNavButton />
+      <AiegressCollaborationLink />
       {showArtifactsButton ? (
         <ContextMenu>
           <ContextMenuTrigger asChild>
