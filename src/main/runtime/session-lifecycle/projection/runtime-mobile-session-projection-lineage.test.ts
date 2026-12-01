@@ -205,4 +205,107 @@ describe('paired-client frame lineage identity', () => {
       orchestration: ORCHESTRATION
     })
   })
+
+  it('stamps a status-only done after a status-only working so paired clients accept it (#49012)', () => {
+    const hookDone: AgentStatusEntry = { ...workingWorkerRow(NOW - 60_000), state: 'done' }
+    const pty = workingTitlePty(NOW - 59_000)
+    pty.lastOscTitleEpochMs = NOW - 120_000
+    pty.lastAgentStatusRichInvalidatedAtEpochMs = NOW - 59_000
+    const working = renewRuntimeMobileAgentStatusFromPtyTitle(hookDone, pty)
+    expect(working).toMatchObject({ state: 'working', updatedAt: NOW - 59_000 })
+
+    pty.lastAgentStatus = 'idle'
+    pty.lastAgentStatusStartedAtEpochMs = NOW - 2_000
+    pty.lastAgentStatusRichInvalidatedAtEpochMs = NOW - 2_000
+    expect(renewRuntimeMobileAgentStatusFromPtyTitle(hookDone, pty)).toMatchObject({
+      state: 'done',
+      updatedAt: NOW - 2_000,
+      stateStartedAt: NOW - 60_000
+    })
+  })
+
+  it('projects live leaf tracked OSC title on mobile tab and agent status even when renderer tab.title is stale', () => {
+    const pty = workingTitlePty(NOW - 500)
+    pty.lastOscTitle = '⠋ Claude Code — step 80'
+    pty.lastOscTitleAt = 20
+
+    const leaf = {
+      tabId: TAB_ID,
+      worktreeId: 'wt-1',
+      leafId: LEAF_ID,
+      paneRuntimeId: 1,
+      ptyId: pty.ptyId,
+      paneTitle: null,
+      paneTitleUpdatedAt: 1,
+      title: 'Terminal 1',
+      ptyGeneration: 0,
+      connected: true,
+      writable: true,
+      lastOutputAt: NOW - 500,
+      lastExitCode: null,
+      lastExitCause: null,
+      tailBuffer: [],
+      tailTranscriptBuffer: [],
+      tailTranscriptChars: 0,
+      tailPartialLine: '',
+      tailPendingAnsi: '',
+      tailRedrawCursor: null,
+      tailTruncated: false,
+      tailLinesTotal: 0,
+      preview: '',
+      waitBlockedAt: null,
+      lastAgentStatus: 'working' as const,
+      lastAgentStatusObservedLive: true,
+      lastOscTitle: '⠋ Claude Code — step 80',
+      lastOscTitleAt: 20
+    }
+
+    const baseHost = hostWithFinishedHookRow(NOW)
+    const leafKey = `${TAB_ID}\0${LEAF_ID}`
+    const host: RuntimeMobileSessionProjectionHost = {
+      ...baseHost,
+      leaves: new Map([[leafKey, leaf]]),
+      ptysById: new Map([[pty.ptyId, pty]]),
+      getPtyAvailability: () => true,
+      issuePtyHandle: () => 'term_worker',
+      recordPty: () => pty,
+      buildPtyStatus: (statusPty, tab, terminalHandle, retained, getRows) =>
+        buildRuntimeMobileAgentStatus(statusPty, tab, terminalHandle, retained, getRows, {
+          getPaneKey: () => PANE_KEY,
+          getLeaf: () => leaf,
+          getTrackedTitle: () => null,
+          getPtyTitleObservedAtEpochMs: () => NOW - 500
+        })
+    }
+
+    const tab: RuntimeMobileSessionTerminalTab = {
+      type: 'terminal',
+      id: `${TAB_ID}::${LEAF_ID}`,
+      title: 'Terminal 1',
+      parentTabId: TAB_ID,
+      leafId: LEAF_ID,
+      ptyId: pty.ptyId,
+      isActive: true
+    }
+
+    const result = projectRuntimeMobileSessionTabs(
+      {
+        worktree: 'wt-1',
+        publicationEpoch: 'desktop:1',
+        snapshotVersion: 1,
+        activeGroupId: null,
+        activeTabId: tab.id,
+        activeTabType: 'terminal',
+        tabs: [tab]
+      },
+      host
+    )
+
+    const projected = result.tabs.find((candidate) => candidate.type === 'terminal')
+    expect(projected?.type).toBe('terminal')
+    if (projected?.type === 'terminal') {
+      expect(projected.title).toBe('⠋ Claude Code — step 80')
+      expect(projected.agentStatus?.terminalTitle).toBe('⠋ Claude Code — step 80')
+    }
+  })
 })

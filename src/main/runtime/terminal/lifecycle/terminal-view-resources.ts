@@ -1,3 +1,4 @@
+import type { AgentStatusIpcPayload } from '../../../../shared/agent-status/contracts/agent-status-ipc-payload'
 import { RuntimePtyForegroundAgent } from './runtime-pty-foreground-agent'
 import type {
   TerminalIdentityRawInputs,
@@ -21,6 +22,7 @@ import type { createAgentStatusOscProcessor } from '../../../../shared/agent-sta
 import { RuntimeTerminalViewSubscribers } from '../view/runtime-terminal-view-subscribers'
 import { MainDaemonAttachments } from './main-daemon-attachments'
 import { parseAppSshPtyId } from '../../../../shared/remote-runtime/ssh/ssh-pty-id'
+import type { HostTerminalUsage } from '../../../../shared/terminal/runtime-policy/terminal-limit-policy'
 
 export abstract class OrcaRuntimeWithFitOverrideListeners extends OrcaRuntimeWithStopRequestedPtyIds {
   protected readonly terminalIdentity = createCrewNotifiedTerminalIdentity(this.crewChanges)
@@ -30,6 +32,11 @@ export abstract class OrcaRuntimeWithFitOverrideListeners extends OrcaRuntimeWit
   protected readonly handleByPtyId = this.terminalIdentity.reverse
   protected readonly handleByPtyIncarnation = this.terminalIdentity.incarnations
   protected readonly syntheticTerminalHandles = this.terminalIdentity.synthetic
+  /** What a terminal's own spawn reported of its host's terminals; asks no host. */
+  getSpawnHostTerminalUsage(handle: string): HostTerminalUsage | undefined {
+    const ptyId = this.handles.get(handle)?.ptyId
+    return ptyId ? this.ptysById.get(ptyId)?.spawnHostTerminalUsage : undefined
+  }
   protected get leaves() {
     return this.terminalIdentity.leaves
   }
@@ -53,6 +60,7 @@ export abstract class OrcaRuntimeWithFitOverrideListeners extends OrcaRuntimeWit
   ): TerminalIdentityReadContext
 
   abstract getNestedWorkerMaxDepth(): number
+  abstract readAgentStatusOfPanes(paneKeys: readonly string[]): AgentStatusIpcPayload[]
 
   protected crewRuntimeReaders(): CrewRuntimeReaders {
     return {
@@ -66,6 +74,7 @@ export abstract class OrcaRuntimeWithFitOverrideListeners extends OrcaRuntimeWit
       getTerminalPaneKey: this.getTerminalPaneKey.bind(this),
       getOrchestrationFleetAgentStatusSnapshot:
         this.getOrchestrationFleetAgentStatusSnapshot.bind(this),
+      readAgentStatusOfPanes: (paneKeys) => this.readAgentStatusOfPanes(paneKeys),
       createTerminalIdentityRawInputs: this.createTerminalIdentityRawInputs.bind(this),
       createTerminalIdentityReadContext: this.createTerminalIdentityReadContext.bind(this),
       orchestrationSenderNames: this.orchestrationSenderNames

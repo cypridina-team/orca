@@ -15,9 +15,9 @@ import { agentSessionSendBodyFingerprint } from '../../shared/agent-session/requ
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import { nameNewHome, type BotHomeHost } from './bot-home-chat-name'
 export { BOT_CREATED_KICKOFF } from '../../shared/bot-created-kickoff'
-import type { StructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-host'
-import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import { requireStructuredHost } from './bot-structured-host'
+export { requireStructuredHost } from './bot-structured-host'
 import {
   sendAgentTurn,
   type StructuredAgentTurnHost,
@@ -66,6 +66,8 @@ export type BotRunFields = {
   triggeredBy?: AutomationTriggeredBy
   automationRun?: AutomationRunMessage
   images?: readonly { path: string }[]
+  /** The prompt's message id; an automation run's is derived from the run so a restart finds its turn. */
+  messageId?: string
 }
 
 /** A message to a bot's session, as native chat sends it. */
@@ -179,7 +181,7 @@ export function botChatSessions(deps: BotChatDependencies) {
       turn: {
         body,
         ...(from ? {} : { personsMessage: true }),
-        operationId: mintAgentSessionOperationId(Date.now()),
+        operationId: run?.messageId ?? mintAgentSessionOperationId(Date.now()),
         expectedRuntimeFence: host.deps.store.requireWritableRecord(sessionId).lease.runtimeFence,
         delivery: 'queue'
       }
@@ -234,24 +236,28 @@ export function botChatSessions(deps: BotChatDependencies) {
       deliver(host, admitting, botId, sessionId, text, from, run)
     )
 
-  return { ensure, reset, withChat, sendToChat: send, sendToSession }
+  /** An owner's card answer into `sessionId`, or into the Chat; `sending` runs as the host's send starts. */
+  const sendCardAnswer = (
+    botId: string,
+    sessionId: string | undefined,
+    text: string,
+    sending: () => void
+  ): Promise<Delivered> =>
+    deliverUnderLock(botId, async (host, bot, admitting) => {
+      const send: StructuredAgentTurnHost['send'] = (...args) => {
+        sending()
+        return admitting.send(...args)
+      }
+      const chat = sessionId ?? (await open(host, bot))
+      return deliver(host, { ...admitting, send }, botId, chat, text, 'card-answer')
+    })
+
+  return { ensure, reset, withChat, sendToChat: send, sendToSession, sendCardAnswer }
 }
 
 /** The selector native chat resolves a bot's home folder workspace by. */
 export function botWorkspaceSelector(bot: Pick<Bot, 'folderWorkspaceId'>): string {
   return `id:${folderWorkspaceKey(bot.folderWorkspaceId)}`
-}
-
-/** Installs the native-chat host on first use. */
-export async function requireStructuredHost(
-  runtime: OrcaRuntimeService
-): Promise<StructuredAgentSessionHost> {
-  await runtime.ensureStructuredAgentSessionHost()
-  const installed = getStructuredAgentSessionHost()
-  if (!installed) {
-    throw new Error('structured_sessions_unavailable')
-  }
-  return installed
 }
 
 /** A new native chat in the bot's home, through native chat's own create, on the bot's agent (and its
