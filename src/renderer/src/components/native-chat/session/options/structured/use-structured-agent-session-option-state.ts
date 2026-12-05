@@ -27,6 +27,8 @@ import {
 import { callStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-call'
 import { recomputeOn } from '@/lib/recompute-on'
 import { createStructuredAgentSessionOptionsReadOwner } from '../../../../../../../shared/agent-session/options/reconciliation/structured-agent-session-options-read-owner'
+import { onProviderAccountOrderChanged } from '@/lib/provider-account-order-window-event'
+import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 
 import { firstFrameOptionState } from './structured-agent-session-option-first-frame'
 
@@ -103,6 +105,7 @@ export function useStructuredAgentSessionOptionState(args: {
             canSwitchAccount: acceptedSupport.result.canSwitchAccount === true,
             canSwitchAntigravityAccount:
               acceptedSupport.result.canSwitchAntigravityAccount === true,
+            accountRecovery: acceptedSupport.result.accountRecovery,
             rewind: acceptedSupport.result.rewind ?? {
               supported: false as const,
               reason: 'unsupported' as const
@@ -194,6 +197,19 @@ export function useStructuredAgentSessionOptionState(args: {
   )
 
   const seenContextRefresh = useRef(contextRefresh)
+  const orderHostId = getRuntimeTargetHostId(target)
+  const watchesAccountOrder =
+    target.kind === 'environment' || agent === 'claude' || agent === 'codex'
+  useEffect(
+    () =>
+      watchesAccountOrder
+        ? onProviderAccountOrderChanged(
+            () => rereadOptions({ accountRecoveryOwner: owner }),
+            orderHostId
+          )
+        : undefined,
+    [watchesAccountOrder, orderHostId, owner, rereadOptions]
+  )
   useEffect(() => {
     if (contextRefresh !== seenContextRefresh.current) {
       seenContextRefresh.current = contextRefresh
@@ -261,7 +277,8 @@ export function useStructuredAgentSessionOptionState(args: {
     sessionSupport: {
       acceptsImages: support?.acceptsImages,
       canSwitchAccount: support?.canSwitchAccount,
-      canSwitchAntigravityAccount: support?.canSwitchAntigravityAccount
+      canSwitchAntigravityAccount: support?.canSwitchAntigravityAccount,
+      accountRecovery: support?.accountRecovery
     },
     rereadOptions,
     receiveCatalog,
