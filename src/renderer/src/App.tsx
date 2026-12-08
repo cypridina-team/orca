@@ -24,9 +24,11 @@ import {
   WINDOW_CONTROLS_HEIGHT,
   WINDOW_CONTROLS_WIDTH,
   hasCustomTitleBar,
+  hasMacTrafficLights,
   isMac,
   supportsLinuxTilingWindowMode
 } from './app-shell/chrome/app-window-chrome'
+import { useAiegressFullscreenState } from './app-shell/aiegress-host-bridge'
 import { useAppChromeLayout, type AppChromeLayout } from './app-shell/chrome/use-app-chrome-layout'
 import { useAppSessionPersistence } from './app-shell/storage/use-app-session-persistence'
 import { useAppShellServices } from './app-shell/use-app-shell-services'
@@ -105,13 +107,17 @@ function App(): React.JSX.Element {
   // App owns active-selection removal; the Space window only mirrors selection.
   useEffect(() => installActiveWorktreeRemovalSuccessor(), [])
 
+  const aiegressFullscreen = useAiegressFullscreenState()
+  const macTrafficLightsWidth =
+    hasMacTrafficLights || (isMac && aiegressFullscreen.active) ? '80px' : MAC_TRAFFIC_LIGHTS_WIDTH
+
   // Portaled sheets/dialogs live outside .app-layout and need root offsets to clear Windows/Linux controls.
   useLayoutEffect(() => {
     const root = document.documentElement.style
     root.setProperty('--window-controls-width', windowControlsWidth)
     root.setProperty('--window-controls-height', windowControlsHeight)
-    root.setProperty('--mac-traffic-lights-width', MAC_TRAFFIC_LIGHTS_WIDTH)
-  }, [windowControlsHeight, windowControlsWidth])
+    root.setProperty('--mac-traffic-lights-width', macTrafficLightsWidth)
+  }, [macTrafficLightsWidth, windowControlsHeight, windowControlsWidth])
 
   const { cancelReturnFocusFrame } = floatingWorkspace
   const setAppRootNode = useCallback(

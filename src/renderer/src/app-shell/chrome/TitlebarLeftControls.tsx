@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, MoreHorizontal } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronLeft, MoreHorizontal } from 'lucide-react'
 import { SidebarToggleIcon } from '@/components/icons/SidebarToggleIcon'
 import logo from '../../../../../resources/logo.svg'
 import { useTranslate } from '@/i18n/use-translate'
@@ -20,7 +20,11 @@ import { useShortcutLabel } from '../../lib/keyboard/useShortcutLabel'
 import { useAppStore } from '../../store/index'
 import { showWorkspaceListThen } from '../../components/app-rail/app-rail-navigation'
 import { selectAppRailVisible } from '../../components/app-rail/app-rail-layout'
-import { hasCustomTitleBar, hasMacTrafficLights } from './app-window-chrome'
+import { hasCustomTitleBar, hasMacTrafficLights, isMac } from './app-window-chrome'
+import {
+  exitAiegressFullscreen,
+  useAiegressFullscreenState
+} from '@/app-shell/aiegress-host-bridge'
 import type { AppChromeLayout } from './use-app-chrome-layout'
 import {
   registerTitlebarSidebarToggle,
@@ -125,6 +129,7 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
     }
   }, [])
   useTitlebarControlFocusHandoff(controlsRef)
+  const aiegressFullscreen = useAiegressFullscreenState()
   const {
     titlebarLeftControlsRef,
     leftTitlebarChromeLayout,
@@ -133,6 +138,8 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
     showTitlebarAppName,
     activeView
   } = layout
+  const showMacTrafficLightsPad =
+    (hasMacTrafficLights || (isMac && aiegressFullscreen.active)) && !isFullScreen
 
   return (
     // Measure the whole row for tab-strip spacing. w-max prevents the collapsed w-0 wrapper shrinking Windows text to one glyph.
@@ -143,7 +150,7 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
       }`}
     >
       <div className="flex h-full items-center">
-        {hasMacTrafficLights && !isFullScreen ? (
+        {showMacTrafficLightsPad ? (
           <div className="titlebar-traffic-light-pad" />
         ) : hasCustomTitleBar ? (
           /* Replace native Windows/Linux chrome with logo and application-menu access. */
@@ -168,6 +175,29 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
           </>
         ) : (
           <div className="pl-2" />
+        )}
+        {aiegressFullscreen.active && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                className="sidebar-toggle aiegress-fullscreen-back"
+                onClick={exitAiegressFullscreen}
+                {...keepPaneFocusPressProps}
+                aria-label={t('auto.App.aiegressExitFullscreen', 'Exit fullscreen')}
+              >
+                <ChevronLeft size={15} />
+                {aiegressFullscreen.badgeCount > 0 && (
+                  <span className="aiegress-fullscreen-badge">
+                    {aiegressFullscreen.badgeCount > 99 ? '99+' : aiegressFullscreen.badgeCount}
+                  </span>
+                )}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" sideOffset={6}>
+              {t('auto.App.aiegressExitFullscreen', 'Exit fullscreen')}
+            </TooltipContent>
+          </Tooltip>
         )}
         {showSidebar && !hasCustomTitleBar && showTitlebarAppName && (
           <ContextMenu onOpenChange={setAppNameMenuOpen}>

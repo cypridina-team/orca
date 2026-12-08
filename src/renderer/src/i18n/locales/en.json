@@ -3019,6 +3019,7 @@
   "auto": {
     "App": {
       "teamCollaboration": "Team collaboration",
+      "aiegressExitFullscreen": "Back to AI Egress",
       "221a95ba38": "Retry onboarding or close it and continue in the app.",
       "f02d37278a": "Onboarding hit an error.",
       "acd66311dc": "Use the Help menu after retrying if you still need diagnostics.",

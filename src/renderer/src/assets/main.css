@@ -2526,6 +2526,27 @@ html.native-shell .app-layout {
   color: var(--foreground);
 }
 
+.aiegress-fullscreen-back {
+  position: relative;
+  gap: 3px;
+  padding: 4px 5px;
+  color: var(--foreground);
+}
+
+.aiegress-fullscreen-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1;
+}
+
 /* Keep back/forward arrows grouped more tightly than other titlebar actions. */
 .sidebar-toggle-compact {
   padding: 4px 5px;
