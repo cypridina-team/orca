@@ -343,6 +343,12 @@ async function main() {
     run(crossCompile ? process.execPath : pinned, [
       join(upstream, 'build-orcad-prebuilds.mjs'), `--slot=${target}`,
     ], source, { ...env, npm_package_config_node_gyp_arch: arch });
+    if (isWindows) {
+      run(process.execPath, [
+        join(source, 'config/scripts/native-build/windows/build-windows-process-tree-addon.mjs'),
+        `--arch=${arch}`,
+      ], source, env);
+    }
     if (isDarwin) {
       const cpu = arch === 'x64' ? 'x86_64' : 'arm64';
       for (const name of ['pty.node', 'spawn-helper']) {
