@@ -246,8 +246,6 @@ async function main() {
     await import('../vendor/orca/src/shared/node-runtime/node-runtime-pin.ts');
   const { orcadNodePtyNativeArtifacts, orcadNodeRuntimeExecutable } =
     await import('../vendor/orca/src/shared/remote-runtime/orcad-distribution/orcad-artifacts.ts');
-  const { extract } =
-    await import('../vendor/orca/config/scripts/node-runtime/archive-identity/update-node-runtime-pin.mjs');
 
   const { host, targetNames } = resolveTargetNames({ requestedTarget: options.target });
   const targets = targetNames.map(target => {
@@ -321,6 +319,8 @@ async function main() {
   task(['run', 'postinstall'], join(source, 'mobile'));
   task(['run', 'build:mobile-web']);
 
+  const { extract } =
+    await import('../vendor/orca/config/scripts/node-runtime/archive-identity/update-node-runtime-pin.mjs');
   const { ensurePinnedNodeExecutable, fetchPinnedFile } =
     await import('../vendor/orca/config/scripts/orcad-distribution/prebuilds/pinned-node-downloads.mjs');
   const upstream = join(source, 'config/scripts/orcad-distribution/prebuilds');
