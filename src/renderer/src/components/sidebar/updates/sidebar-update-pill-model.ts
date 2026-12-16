@@ -1,6 +1,7 @@
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
+import { aiegressHostAvailable } from '@/app-shell/aiegress-host-bridge'
 import type { AppState } from '@/store/types'
 import type { UpdateStatus } from '../../../../../shared/updater/update-status-types'
 
@@ -59,7 +60,11 @@ export function classifyAppKind(s: UpdateStatus, dv: string | null, cyc: boolean
 
 export function deriveSidebarUpdatePillView(st: PillState, o: PillOpts = {}) {
   const { updateStatus: s } = st
-  const { isWeb = isPairedWebClientWindow(), t = translate, localCliBusy = false } = o
+  const {
+    isWeb = isPairedWebClientWindow() && !aiegressHostAvailable,
+    t = translate,
+    localCliBusy = false
+  } = o
   const appKind = classifyAppKind(s, st.dismissedUpdateVersion, st.updateUserInitiatedCycle, isWeb)
   if (!appKind) {
     return null

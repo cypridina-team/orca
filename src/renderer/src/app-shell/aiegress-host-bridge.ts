@@ -1,8 +1,22 @@
 import { useSyncExternalStore } from 'react'
+import type { UpdateStatus } from '../../../shared/updater/update-status-types'
 
 export type AiegressFullscreenState = {
   active: boolean
   badgeCount: number
+}
+
+export type AiegressOrcaUpdaterSnapshot = {
+  state: 'idle' | 'checking' | 'not-available' | 'available' | 'downloading' | 'downloaded' | 'error'
+  currentVersion?: string | null
+  currentCommit?: string | null
+  version?: string | null
+  commit?: string | null
+  percent?: number | null
+  installing?: boolean
+  userInitiated?: boolean
+  message?: string | null
+  retryable?: boolean
 }
 
 type HostWindow = Window & {
@@ -11,12 +25,15 @@ type HostWindow = Window & {
   __AIEGRESS_OPEN_REPOSITORY__?: string
   /** Set by the AI Egress desktop host when Orca occupies the full host window. */
   __AIEGRESS_FULLSCREEN__?: Partial<AiegressFullscreenState>
+  /** Live Orca runtime updater state pushed by the AI Egress desktop host. */
+  __AIEGRESS_ORCA_UPDATER__?: AiegressOrcaUpdaterSnapshot
 }
 
 const hostWindow: HostWindow | undefined = globalThis.window
 
 const REPOSITORY_REQUEST_EVENT = 'aiegress:open-repository'
 const FULLSCREEN_CHANGE_EVENT = 'aiegress:fullscreen-change'
+const UPDATER_CHANGE_EVENT = 'aiegress:orca-updater-change'
 
 /** Present only inside the AI Egress desktop shell, which installs the handler natively. */
 export const aiegressHostAvailable = hostWindow?.webkit?.messageHandlers?.aiegressHost !== undefined
@@ -108,4 +125,117 @@ export function takeAiegressRepositoryRequest(): string | undefined {
 export function subscribeAiegressRepositoryRequest(listener: () => void): () => void {
   window.addEventListener(REPOSITORY_REQUEST_EVENT, listener)
   return () => window.removeEventListener(REPOSITORY_REQUEST_EVENT, listener)
+}
+
+function mapHostUpdaterStatus(raw: AiegressOrcaUpdaterSnapshot | undefined): UpdateStatus {
+  if (!aiegressHostAvailable || !raw) {
+    return { state: 'idle' }
+  }
+  const version = typeof raw.version === 'string' && raw.version.length > 0 ? raw.version : ''
+  const userInitiated = raw.userInitiated === true
+  switch (raw.state) {
+    case 'checking':
+      return { state: 'checking', userInitiated }
+    case 'not-available':
+      return { state: 'not-available', userInitiated }
+    case 'available':
+      return version
+        ? { state: 'available', version, changelog: null }
+        : { state: 'idle' }
+    case 'downloading':
+      return version
+        ? {
+            state: 'downloading',
+            version,
+            percent: typeof raw.percent === 'number' ? raw.percent : 0,
+            automaticDownload: !userInitiated
+          }
+        : { state: 'idle' }
+    case 'downloaded':
+      return version
+        ? {
+            state: 'downloaded',
+            version,
+            installing: raw.installing === true
+          }
+        : { state: 'idle' }
+    case 'error':
+      return {
+        state: 'error',
+        message: raw.message || 'Orca runtime update failed.',
+        ...(version ? { version } : {}),
+        retryable: raw.retryable !== false,
+        userInitiated
+      }
+    default:
+      return { state: 'idle' }
+  }
+}
+
+export function getAiegressUpdaterVersion(): string {
+  const version = hostWindow?.__AIEGRESS_ORCA_UPDATER__?.currentVersion
+  return typeof version === 'string' && version.length > 0 ? version : 'web'
+}
+
+export function resolveAiegressUpdaterVersion(): Promise<string> {
+  const current = getAiegressUpdaterVersion()
+  if (current !== 'web' || !aiegressHostAvailable || !hostWindow) {
+    return Promise.resolve(current)
+  }
+  return new Promise((resolve) => {
+    const done = (): void => {
+      hostWindow.removeEventListener(UPDATER_CHANGE_EVENT, onChange)
+      window.clearTimeout(timer)
+      resolve(getAiegressUpdaterVersion())
+    }
+    const onChange = (): void => {
+      if (getAiegressUpdaterVersion() !== 'web') {
+        done()
+      }
+    }
+    const timer = window.setTimeout(done, 1500)
+    hostWindow.addEventListener(UPDATER_CHANGE_EVENT, onChange)
+    notifyAiegressUpdaterReady()
+  })
+}
+
+export function getAiegressUpdaterStatus(): UpdateStatus {
+  return mapHostUpdaterStatus(hostWindow?.__AIEGRESS_ORCA_UPDATER__)
+}
+
+export function subscribeAiegressUpdaterStatus(
+  listener: (status: UpdateStatus) => void
+): () => void {
+  if (!aiegressHostAvailable || !hostWindow) {
+    return () => {}
+  }
+  const onChange = (): void => {
+    listener(getAiegressUpdaterStatus())
+  }
+  hostWindow.addEventListener(UPDATER_CHANGE_EVENT, onChange)
+  return () => hostWindow.removeEventListener(UPDATER_CHANGE_EVENT, onChange)
+}
+
+function postUpdaterAction(action: 'updaterReady' | 'updaterCheck' | 'updaterDownload' | 'updaterApply'): void {
+  hostWindow?.webkit?.messageHandlers?.aiegressHost?.postMessage(JSON.stringify({ action }))
+}
+
+let updaterReadyNotified = false
+
+export function notifyAiegressUpdaterReady(): void {
+  if (!aiegressHostAvailable || updaterReadyNotified) return
+  updaterReadyNotified = true
+  postUpdaterAction('updaterReady')
+}
+
+export function requestAiegressUpdaterCheck(): void {
+  if (aiegressHostAvailable) postUpdaterAction('updaterCheck')
+}
+
+export function requestAiegressUpdaterDownload(): void {
+  if (aiegressHostAvailable) postUpdaterAction('updaterDownload')
+}
+
+export function requestAiegressUpdaterApply(): void {
+  if (aiegressHostAvailable) postUpdaterAction('updaterApply')
 }
