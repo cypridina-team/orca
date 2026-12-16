@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       orca_ref:
-        description: "Commit or branch of cypridina-team/orca to build"
+        description: Commit or branch of cypridina-team/orca to build
         required: true
-        default: "codex/aiegress-runtime"
+        default: codex/aiegress-runtime
 
 jobs:
   build-win32-x64:
@@ -41,13 +41,12 @@ jobs:
           $commit = (git -C vendor/orca rev-parse HEAD).Trim()
           Write-Host "Target commit: $commit"
           git -C vendor/orca update-ref refs/cockpit/frozen-gitlink $commit
-          # Remove parent .git so build-orca-runtime.mjs uses refs/cockpit/frozen-gitlink
           Remove-Item -Recurse -Force .git
 
       - name: Build and package win32-x64 Orca runtime
         shell: pwsh
         run: |
-          $env:PATH = "C:\Windows\System32;" + $env:PATH
+          $env:PATH = $env:SystemRoot + [IO.Path]::DirectorySeparatorChar + "System32;" + $env:PATH
           node -v
           node scripts/build-orca-runtime.mjs --target win32-x64 --package
           Get-ChildItem .tmp/build/orca-runtime-packages
